@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      # The bot has ~40 unit tests that nothing currently runs; a dedup or
+      # filename-sanitization regression would only surface in production.
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        # Warnings only: the crate still carries ~24 pre-existing lints
+        # (mostly collapsible_if). Tighten to `-D warnings` once those are
+        # cleared, so a new lint can never slip in silently.
+        run: cargo clippy --all-targets
+
+      - name: Test
+        run: cargo test --all-targets

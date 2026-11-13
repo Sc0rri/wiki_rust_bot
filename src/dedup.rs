@@ -81,13 +81,13 @@ impl DedupService {
         &s[..end]
     }
 
-    /// Deletes every dedup entry (both "title:" and "url:" prefixes),
+    /// Deletes every dedup entry ("title:", "url:" and "hash:" prefixes),
     /// paginating through the KV list since a namespace can hold more than
     /// one page (1000 keys) of entries. Returns the number of keys deleted.
     pub async fn clear_all(kv: &kv::KvStore) -> Result<usize> {
         let mut deleted = 0usize;
 
-        for prefix in ["title:", "url:"] {
+        for prefix in ["title:", "url:", "hash:"] {
             let mut cursor: Option<String> = None;
             loop {
                 let mut builder = kv.list().prefix(prefix.to_string());

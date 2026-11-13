@@ -163,7 +163,13 @@ impl Resolver {
         };
 
         if resp.status_code() != 200 {
-            crate::log_event!("warn", "resolver.web.bad_status", "url={} status={}", url, resp.status_code());
+            crate::log_event!(
+                "warn",
+                "resolver.web.bad_status",
+                "url={} status={}",
+                url,
+                resp.status_code()
+            );
             return Ok(Self::fallback_web_title(url).map(|title| (title, None)));
         }
 
@@ -180,7 +186,13 @@ impl Resolver {
             .filter(|d| !d.is_empty());
 
         if title.is_none() {
-            crate::log_event!("warn", "resolver.web.no_title_found", "url={} html_bytes={}", url, html.len());
+            crate::log_event!(
+                "warn",
+                "resolver.web.no_title_found",
+                "url={} html_bytes={}",
+                url,
+                html.len()
+            );
             if let Some(fallback) = Self::fallback_web_title(url) {
                 return Ok(Some((fallback, description)));
             }
@@ -231,10 +243,7 @@ impl Resolver {
             .next()
             .unwrap_or_default();
 
-        let segments: Vec<&str> = clean
-            .split('/')
-            .filter(|s| !s.is_empty())
-            .collect();
+        let segments: Vec<&str> = clean.split('/').filter(|s| !s.is_empty()).collect();
 
         if segments.is_empty() {
             return None;
@@ -247,7 +256,10 @@ impl Resolver {
             return None;
         }
 
-        if clean.contains("dou.ua") && segments.len() >= 3 && segments[segments.len() - 2] == "topic" {
+        if clean.contains("dou.ua")
+            && segments.len() >= 3
+            && segments[segments.len() - 2] == "topic"
+        {
             let topic_id = segments.last().unwrap_or(&"");
             if topic_id.chars().all(|c| c.is_ascii_digit()) {
                 return Some(format!("DOU topic {}", topic_id));
@@ -424,7 +436,10 @@ mod tests {
     fn decode_html_entities_should_handle_extra_entities_and_numerics() {
         assert_eq!(Resolver::decode_html_entities("a&nbsp;b"), "a b");
         assert_eq!(Resolver::decode_html_entities("&#39;apos&#39;"), "'apos'");
-        assert_eq!(Resolver::decode_html_entities("line&#10;break"), "line\nbreak");
+        assert_eq!(
+            Resolver::decode_html_entities("line&#10;break"),
+            "line\nbreak"
+        );
         assert_eq!(Resolver::decode_html_entities("tab&#9;end"), "tab\tend");
         assert_eq!(
             Resolver::decode_html_entities("&hellip;dots&copy;"),
@@ -432,7 +447,7 @@ mod tests {
         );
     }
 
-#[test]
+    #[test]
     fn extract_meta_description_should_handle_single_quoted_content() {
         let html = r#"<meta name='description' content='Сайт про LLM. Зберігає знання'>"#;
         assert_eq!(
@@ -490,6 +505,9 @@ mod tests {
     #[test]
     fn fallback_web_title_should_generates_dou_topic_title_for_blocked_pages() {
         let url = "https://dou.ua/forums/topic/60484/";
-        assert_eq!(Resolver::fallback_web_title(url), Some("DOU topic 60484".to_string()));
+        assert_eq!(
+            Resolver::fallback_web_title(url),
+            Some("DOU topic 60484".to_string())
+        );
     }
 }

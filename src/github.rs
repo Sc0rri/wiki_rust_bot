@@ -398,7 +398,7 @@ impl GitHubService {
                     if resp.status_code() == 201 || resp.status_code() == 200 {
                         return; // Success
                     }
-                    
+
                     // If 409 conflict and we have retries left, try again
                     if resp.status_code() == 409 && attempt < 2 {
                         let delay = (attempt + 1) * 100;
@@ -407,7 +407,7 @@ impl GitHubService {
                     }
                 }
             }
-            
+
             // If we get here, either non-409 error or final attempt failed
             return;
         }
@@ -422,7 +422,7 @@ impl GitHubService {
         let mut last_error = None;
         for attempt in 0..3 {
             let sha = Self::get_file_sha(token, repo, path).await.ok();
-            
+
             let mut payload = serde_json::json!({
                 "message": format!("Write {}", path),
                 "content": content_base64.clone(),
@@ -591,7 +591,7 @@ impl GitHubService {
         files: &[(&str, &str)],
     ) -> Result<String> {
         let mut last_error = None;
-        
+
         for attempt in 0..3 {
             // 1. Get the current HEAD commit SHA and tree SHA.
             let ref_url = format!("https://api.github.com/repos/{}/git/ref/heads/main", repo);
@@ -683,7 +683,8 @@ impl GitHubService {
             }
         }
 
-        Err(last_error.unwrap_or_else(|| worker::Error::from("GitHub: commit_files failed after 3 attempts")))
+        Err(last_error
+            .unwrap_or_else(|| worker::Error::from("GitHub: commit_files failed after 3 attempts")))
     }
 
     /// Creates a Git blob and returns its SHA.
