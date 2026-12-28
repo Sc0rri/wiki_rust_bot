@@ -50,7 +50,7 @@ pub struct PhotoSize {
     pub file_size: Option<i64>,
 }
 
-/// A Telegram message — possibly with text, caption, photo, or document.
+/// A Telegram message — possibly with text, caption, photo, document, or video.
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct Message {
     pub text: Option<String>,
@@ -59,6 +59,7 @@ pub struct Message {
     pub from: Option<User>,
     pub photo: Option<Vec<PhotoSize>>,
     pub document: Option<Document>,
+    pub video: Option<Video>,
     /// Present on forwarded messages. We don't need to parse its contents —
     /// just knowing a message was forwarded is enough to route it to Note.
     pub forward_origin: Option<serde_json::Value>,
@@ -74,6 +75,18 @@ pub struct Document {
     pub file_id: String,
     pub file_name: Option<String>,
     pub mime_type: Option<String>,
+}
+
+/// A video object from Telegram.
+#[derive(Deserialize, Serialize, Debug, Clone)]
+pub struct Video {
+    pub file_id: String,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
+    pub duration: Option<i64>,
+    pub file_name: Option<String>,
+    pub mime_type: Option<String>,
+    pub file_size: Option<i64>,
 }
 
 /// A callback query from an inline keyboard button press.
@@ -277,5 +290,36 @@ mod tests {
     fn preview_for_log_should_truncate_long_text() {
         assert_eq!(preview_for_log("Hello world from bot", 12), "Hello world");
         assert_eq!(preview_for_log("Short", 20), "Short");
+    }
+
+    #[test]
+    fn forwards_video_caption_message_should_deserialize() {
+        let json = serde_json::json!({
+            "message": {
+                "chat": {"id": 1},
+                "from": {"id": 2, "username": "allowed"},
+                "caption": "Запуск локального ШІ від Google",
+                "video": {
+                    "file_id": "video-file-id",
+                    "width": 1280,
+                    "height": 720,
+                    "duration": 42,
+                    "mime_type": "video/mp4"
+                },
+                "forward_origin": {"type": "channel", "chat": {"id": 3, "type": "channel"}}
+            }
+        });
+        let update: Update = serde_json::from_value(json).unwrap();
+        let msg = update.message.unwrap();
+        assert_eq!(msg.text, None);
+        assert_eq!(
+            msg.caption.as_deref(),
+            Some("Запуск локального ШІ від Google")
+        );
+        assert_eq!(
+            msg.video.as_ref().map(|v| v.file_id.as_str()),
+            Some("video-file-id")
+        );
+        assert!(msg.forward_origin.is_some());
     }
 }

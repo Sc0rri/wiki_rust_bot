@@ -130,6 +130,7 @@ pub async fn handle_update(env: Env, ctx: Context, update_raw: String) -> Result
             let has_caption = msg.caption.is_some();
             let has_photo = msg.photo.is_some();
             let has_document = msg.document.is_some();
+            let has_video = msg.video.is_some();
             let has_reply = msg.reply_to_message.is_some();
             let has_forward = msg.forward_origin.is_some();
             let text_preview = msg
@@ -142,7 +143,7 @@ pub async fn handle_update(env: Env, ctx: Context, update_raw: String) -> Result
             log_event!(
                 "debug",
                 "telegram.message.incoming",
-                "chat_id={} from={:?} text_preview=\"{}\" has_text={} has_caption={} has_photo={} has_document={} has_reply={} has_forward={}",
+                "chat_id={} from={:?} text_preview=\"{}\" has_text={} has_caption={} has_photo={} has_document={} has_video={} has_reply={} has_forward={}",
                 chat_id,
                 msg.from.as_ref().map(|u| u.id),
                 text_preview,
@@ -150,6 +151,7 @@ pub async fn handle_update(env: Env, ctx: Context, update_raw: String) -> Result
                 has_caption,
                 has_photo,
                 has_document,
+                has_video,
                 has_reply,
                 has_forward,
             );
@@ -267,9 +269,56 @@ pub async fn handle_update(env: Env, ctx: Context, update_raw: String) -> Result
                 }
             }
             persist_logs_to_kv(&env, chat_id).await;
+            return Ok(());
         }
 
-        let text = msg.text.clone().unwrap_or_default().trim().to_string();
+        if let Some(video) = msg.video.as_ref().cloned() {
+            log_event!(
+                "info",
+                "telegram.media.received",
+                "chat_id={} type=video is_forwarded={} caption={}",
+                chat_id,
+                msg.forward_origin.is_some(),
+                msg.caption
+                    .as_deref()
+                    .unwrap_or_default()
+                    .chars()
+                    .take(80)
+                    .collect::<String>()
+            );
+            let file_id = video.file_id.clone();
+            let caption = msg.caption.clone();
+            let is_forwarded = msg.forward_origin.is_some();
+            let meta = MediaMeta {
+                width: video.width,
+                height: video.height,
+                mime: video.mime_type.clone(),
+            };
+            let env_clone = env.clone();
+            if let Err(e) = handle_media(
+                env_clone,
+                chat_id,
+                "video",
+                &file_id,
+                caption,
+                is_forwarded,
+                meta,
+            )
+            .await
+            {
+                log_event!("error", "telegram.video.failed", "error={:?}", e);
+            }
+            persist_logs_to_kv(&env, chat_id).await;
+            return Ok(());
+        }
+
+        let text = msg
+            .text
+            .clone()
+            .or_else(|| msg.caption.clone())
+            .unwrap_or_default()
+            .trim()
+            .to_string();
         if text.is_empty() {
             persist_logs_to_kv(&env, chat_id).await;
             return Ok(());
@@ -405,6 +454,21 @@ struct MediaMeta {
     mime: Option<String>,
 }
 
+/// Picks the asset file extension for a media type, preferring a specific
+/// video MIME type when Telegram supplies one.
+fn media_extension(media_type: &str, mime: Option<&str>) -> &'static str {
+    match media_type {
+        "pdf" => "pdf",
+        "video" => match mime {
+            Some("video/quicktime") => "mov",
+            Some("video/webm") => "webm",
+            Some("video/x-matroska") => "mkv",
+            _ => "mp4",
+        },
+        _ => "jpg",
+    }
+}
+
 fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
@@ -427,9 +491,10 @@ async fn handle_media(
     let label = match media_type {
         "image" => "Image",
         "pdf" => "PDF",
+        "video" => "Video",
         _ => return Ok(()),
     };
-    let extension = if media_type == "pdf" { "pdf" } else { "jpg" };
+    let extension = media_extension(media_type, meta.mime.as_deref());
 
     let title = caption
         .as_deref()
@@ -998,6 +1063,16 @@ fn state_name(state: &UserState) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn media_extension_should_handle_video_mime_types() {
+        assert_eq!(media_extension("video", Some("video/mp4")), "mp4");
+        assert_eq!(media_extension("video", Some("video/quicktime")), "mov");
+        assert_eq!(media_extension("video", Some("video/webm")), "webm");
+        assert_eq!(media_extension("video", None), "mp4");
+        assert_eq!(media_extension("pdf", None), "pdf");
+        assert_eq!(media_extension("image", None), "jpg");
+    }
 
     #[test]
     fn state_name_should_return_correct_names() {

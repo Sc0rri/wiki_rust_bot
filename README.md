@@ -1,6 +1,6 @@
 # 🤖 Wiki Bot
 
-A Cloudflare Worker bot for building a personal wiki knowledge base. Send links, titles, photos, or PDFs via Telegram — the bot saves YAML files to a GitHub repository for later processing by Hermes.
+A Cloudflare Worker bot for building a personal wiki knowledge base. Send links, titles, photos, videos, or PDFs via Telegram - the bot saves YAML files to a GitHub repository for later processing by Hermes.
 
 ## ✨ Features
 
@@ -12,7 +12,7 @@ A Cloudflare Worker bot for building a personal wiki knowledge base. Send links,
 - **💬 Comment**: Optional follow-up comment after rating
 - **🔗 Provider enrichment**: GitHub links get repository metadata via GitHub API; YouTube links use oEmbed; generic pages can use HTML title/meta extraction
 - **💾 GitHub integration**: Saves to `<repository>/inbox/pending/` as flat YAML files
-- **🖼️ Media archiving**: Photos and PDFs are archived to `<repository>/inbox/assets/` when possible, with metadata in inbox/pending/
+- **🖼️ Media archiving**: Photos, videos and PDFs are archived to `<repository>/inbox/assets/` when possible, with metadata in inbox/pending/
 - **🔁 Forwarded messages**: Automatically saved as Notes without additional prompts
 - **🔍 Deduplication**: Prevents duplicate entries via KV store by title; URL keys are recorded for saved links
 - **⌨️ Guided Telegram UI**: Reply keyboards for choices, with free-text input for season, rating, and comments
@@ -176,7 +176,7 @@ Bot: ✅ Saved:
      inbox/pending/2026-07-08_1530_image-note.yaml
 ```
 
-The photo/PDF is archived to `inbox/assets/YYYY-MM-DD_HHMM_slug.{jpg|pdf}` in the same repo. If archiving fails, the bot still saves a note with the Telegram `file_id` in tags and warns in chat.
+The photo/PDF/video is archived to `inbox/assets/YYYY-MM-DD_HHMM_slug.{jpg|pdf|mp4}` in the same repo. If archiving fails (including Telegram's 20 MB `getFile` limit for videos), the bot still saves a note with the Telegram `file_id` in tags and warns in chat.
 
 ### Send a forwarded message
 
@@ -278,7 +278,7 @@ User picks the type manually: book, movie, series, anime, or note.
 - Book/Movie/Series/Anime → full status → (season) → rating → comment flow  
 - Note → saved immediately
 
-### Photos / PDFs
+### Photos / Videos / PDFs
 Saved as `Note` type. Caption is used as title if present.  
 The bot archives the file to `inbox/assets/` when possible to avoid Telegram file_id expiration.  
 Metadata (SHA-256, MIME type, dimensions) is saved alongside the item when available.
@@ -311,7 +311,7 @@ The log entry includes:
 - `chat_id` — the chat the message came from
 - `from` — the sender's Telegram user ID
 - `text_preview` — first 50 characters of the message text
-- Boolean flags for: `has_text`, `has_caption`, `has_photo`, `has_document`, `has_reply`, `has_forward`
+- Boolean flags for: `has_text`, `has_caption`, `has_photo`, `has_document`, `has_video`, `has_reply`, `has_forward`
 
 Logs are best-effort, but the current implementation keeps webhook events, normal bot logs, and error blocks in one shared day file to make debugging easier.
 
